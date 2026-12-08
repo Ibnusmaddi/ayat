@@ -89,7 +89,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ac)}
 <body>
 <div class="wrap">
 <h1>Ролики с аятами</h1>
-<div class="note" style="margin:-6px 0 10px">Версия 16: размер аята, флажки на звуке</div>
+<div class="note" style="margin:-6px 0 10px">Версия 19: Люхайдан целиком, Гамиди по аятам</div>
 <section id="t-create" class="tab" hidden>
 
 <div class="card">
@@ -242,7 +242,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ac)}
 <section id="t-read" class="tab" hidden>
 <div class="card">
 <div class="row" style="justify-content:space-between;margin-bottom:8px"><button class="btn ghost sm" id="rback">Назад</button><div id="rtitle" style="font-weight:600"></div></div>
-<div class="row"><button class="btn ghost sm" id="rplay">Читать подряд</button><button class="btn ghost sm" id="rall">Выбрать все</button><button class="btn sm" id="rmake">Сделать видео из выбранных</button></div>
+<div class="row"><button class="btn ghost sm" id="rplay">Читать подряд</button><button class="btn ghost sm" id="rall">Выбрать все</button><button class="btn ghost sm" id="rwhole" hidden>Слушать суру целиком</button><button class="btn sm" id="rmake">Сделать видео из выбранных</button></div>
 <div class="note" id="rnote">Загружаю...</div>
 <div id="rbody" style="margin-top:8px"></div>
 </div>
@@ -250,7 +250,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--ac)}
 
 <section id="t-audio" class="tab" hidden>
 <div class="card"><h2>Чтецы Корана</h2>
-<div class="note" style="margin:0 0 10px">Выбери чтеца и нажми «Слушать». Озвучка ролика голосом чтеца будет следующим шагом, выбор сохранится.</div>
+<div class="note" style="margin:0 0 10px">Выбери чтеца и нажми «Слушать». Выбранный голос звучит в читалке и в роликах (кнопка «Озвучить голосом чтеца» в студии). Записи большинства чтецов взяты из открытого проекта Quranic Recitation Data (лицензия Apache 2.0).</div>
 <div id="rlist" class="note">Загружаю список...</div></div>
 </section>
 
@@ -795,6 +795,7 @@ function trimInfo(buf){
 }
 let AUD_OK='',AUDLOG=[];
 function audioCands(sid,an,rec,apiUrl){
+  if(rec.startsWith('mu:'))return muCands(rec,sid,an);
   const p=String(sid).padStart(3,'0')+String(an).padStart(3,'0'),a=hs(apiUrl),c=[];
   if(EVF[rec])c.push('https://everyayah.com/data/'+EVF[rec]+'/'+p+'.mp3');
   c.push(a);
@@ -810,7 +811,7 @@ async function fetchTry(u){
 async function getAudioBuf(c){
   const px=[u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u)];
   let list=[];
-  c.forEach(u=>px.forEach((f,k)=>list.push({u:f(u),h:new URL(u).hostname+(k?' (прокси '+k+')':'')})));
+  px.forEach((f,k)=>c.forEach(u=>list.push({u:f(u),h:new URL(u).hostname+(k?' (прокси '+k+')':'')})));
   list.sort((x,y)=>(y.h===AUD_OK)-(x.h===AUD_OK));
   for(const it of list){
     try{const ab=await fetchTry(it.u);AUD_OK=it.h;return ab}
@@ -834,7 +835,7 @@ $('vgo').onclick=async()=>{
     let stage='список записей';
     try{
       if(!VO[key]){
-        const j=await (await fetch('https://api.alquran.cloud/v1/ayah/'+key+'/'+rec)).json();
+        const j=rec.startsWith('mu:')?{data:{audio:muUrl(rec.slice(3),segs[lo].sid,segs[lo].an)}}:await (await fetch('https://api.alquran.cloud/v1/ayah/'+key+'/'+rec)).json();
         stage='файл записи';
         AUDLOG=[];
         const ab=await getAudioBuf(audioCands(segs[lo].sid,segs[lo].an,rec,j.data.audio));
@@ -892,6 +893,75 @@ $('qs').oninput=()=>renderQ($('qs').value);
 
 /* чтецы */
 const RU={'ar.alafasy':'Мишари Рашид аль-Афаси','ar.shaatree':'Абу Бакр аш-Шатри','ar.husary':'Махмуд Халиль аль-Хусари','ar.minshawi':'Мухаммад Сиддик аль-Миншави','ar.abdulbasitmurattal':'Абдул Басит Абдус-Самад','ar.mahermuaiqly':'Махер аль-Муайкли','ar.saoodshuraym':'Сауд аш-Шурайм','ar.hudhaify':'Али аль-Худайфи','ar.ahmedajamy':'Ахмад аль-Аджми'};
+const muUrl=(slug,sd,a)=>{const S=String(sd).padStart(3,'0');return 'https://cdn.mualim.app/'+slug+'/'+S+'/'+S+String(a).padStart(3,'0')+'.opus'};
+const MUL=[
+ ['muhammad-al-luhaidan-murattal','Мухаммад аль-Люхайдан','محمد اللحيدان'],
+ ['saad-al-ghamdi-murattal','Саад аль-Гамиди','سعد الغامدي','Ghamadi_40kbps'],
+ ['abu-bakr-al-shatri-murattal','Абу Бакр аш-Шатри','أبو بكر الشاطري'],
+ ['mishari-rashid-al-afasy-murattal','Мишари Рашид аль-Афаси','مشاري راشد العفاسي'],
+ ['mahmoud-khalil-al-husary-murattal','Махмуд Халиль аль-Хусари','محمود خليل الحصري'],
+ ['muhammad-siddiq-al-minshawi-murattal','Мухаммад Сиддик аль-Миншави','محمد صديق المنشاوي'],
+ ['abdul-basit-abdul-samad-murattal','Абдул Басит Абдус-Самад','عبد الباسط عبد الصمد'],
+ ['maher-al-muaiqly-murattal','Махер аль-Муайкли','ماهر المعيقلي'],
+ ['saud-al-shuraim-murattal','Сауд аш-Шурайм','سعود الشريم'],
+ ['ali-abdur-rahman-al-huthaify-murattal','Али аль-Худайфи','علي الحذيفي'],
+ ['abdul-rahman-al-sudais-murattal','Абдур-Рахман ас-Судайс','عبد الرحمن السديس'],
+ ['ahmed-ibn-ali-al-ajmy-murattal','Ахмад аль-Аджми','أحمد بن علي العجمي'],
+ ['yasser-al-dosari-murattal','Ясир ад-Даусари','ياسر الدوسري'],
+ ['hani-ar-rifai-murattal','Хани ар-Рифаи','هاني الرفاعي']
+].map(([sl,nm,ar,ev])=>({identifier:'mu:'+sl,name:nm,ar,ev,mu:sl}));
+const LUH_WHOLE=sd=>'https://cdn.mp3quran.net/audio/muhammad-luhaidan/r1/'+String(sd).padStart(3,'0')+'.mp3';
+function muCands(rec,sd,a){
+  const e=MUL.find(x=>x.identifier===rec);if(!e)return[];
+  const S=String(sd).padStart(3,'0')+String(a).padStart(3,'0'),c=[];
+  if(e.ev)c.push('https://everyayah.com/data/'+e.ev+'/'+S+'.mp3');
+  c.push(muUrl(e.mu,sd,a));
+  return c;
+}
+let audioRunId=0;
+function playQueue(items,{buttonId='rplay',errorText='Не удалось проиграть запись. Проверьте интернет или выберите другого чтеца.'}={}){
+  stopAudio();const run=++audioRunId;let itemIndex=0;
+  const finish=message=>{
+    if(run!==audioRunId)return;
+    stopAudio();
+    if(message)say(message);
+  };
+  const playItem=()=>{
+    if(run!==audioRunId)return;
+    if(itemIndex>=items.length){finish();return}
+    const candidates=(Array.isArray(items[itemIndex])?items[itemIndex]:[items[itemIndex]]).filter(Boolean);
+    let candidateIndex=0, settled=false;
+    const tryCandidate=()=>{
+      if(run!==audioRunId)return;
+      if(candidateIndex>=candidates.length){finish(errorText);return}
+      const audio=new Audio(hs(candidates[candidateIndex++]));
+      ra=audio;
+      let advanced=false;
+      const detach=()=>{
+        audio.onended=null;audio.onerror=null;
+      };
+      const failed=()=>{
+        if(advanced||run!==audioRunId||ra!==audio)return;
+        advanced=true;detach();audio.pause();ra=null;tryCandidate();
+      };
+      audio.onerror=failed;
+      audio.onended=()=>{
+        if(advanced||run!==audioRunId||ra!==audio)return;
+        advanced=true;detach();ra=null;itemIndex++;playItem();
+      };
+      try{
+        const result=audio.play();
+        if(result&&typeof result.catch==='function')result.catch(failed);
+      }catch(e){failed()}
+    };
+    tryCandidate();
+  };
+  if(buttonId&&$(buttonId))$(buttonId).textContent='Остановить';
+  playItem();
+}
+function playList(urls){
+  playQueue([urls],{buttonId:null,errorText:'Не удалось проиграть запись. Проверь интернет или выбери другого чтеца.'});
+}
 let rl=null,pa=null;
 async function loadReciters(){
   if(rl)return;
@@ -899,20 +969,23 @@ async function loadReciters(){
   try{
     const r=await fetch('https://api.alquran.cloud/v1/edition?format=audio&language=ar&type=versebyverse');
     const j=await r.json();rl=(j.data||[]).sort((a,b)=>(RU[b.identifier]?1:0)-(RU[a.identifier]?1:0));
-  }catch(e){box.textContent='Не удалось загрузить список. Проверьте интернет.';return}
+  }catch(e){rl=[]}
   drawRl();
 }
 function drawRl(){
   const box=$('rlist'),cur=localStorage.getItem('ayat-reciter')||'ar.alafasy';
   box.innerHTML='';
-  rl.forEach(x=>{
+  MUL.concat(rl||[]).forEach(x=>{
     const r=document.createElement('div');r.className='srow'+(x.identifier===cur?' on':'');
-    const nm=document.createElement('div');nm.className='nm';nm.textContent=RU[x.identifier]||x.englishName||x.name;
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=x.mu?(x.name+'  ·  '+x.ar):((RU[x.identifier]||x.englishName||x.name)+(RU[x.identifier]?' (запасной источник)':''));
     const play=btn('Слушать',async()=>{
       try{
         if(pa)pa.pause();
-        const j=await (await fetch('https://api.alquran.cloud/v1/ayah/1/'+x.identifier)).json();
-        pa=new Audio(hs(j.data.audio));await pa.play();
+        let L;
+        if(x.mu)L=muCands(x.identifier,1,2);else{const j=await (await fetch('https://api.alquran.cloud/v1/ayah/1/'+x.identifier)).json();L=[j.data.audio]}
+        let okp=false;
+        for(const url of L){try{pa=new Audio(hs(url));await pa.play();okp=true;break}catch(e){}}
+        if(!okp)say('Не удалось проиграть запись этого чтеца.');
       }catch(e){say('Не удалось проиграть.')}
     });
     const pick=btn(x.identifier===cur?'Выбран':'Выбрать',()=>{try{localStorage.setItem('ayat-reciter',x.identifier)}catch(e){}drawRl()});
@@ -953,7 +1026,7 @@ const cleanA=(t,sid,n)=>{
   if(n===1&&sid!==1&&sid!==9){const p=t.split(/\s+/);if(p.length>4&&p[0].replace(/[\u064B-\u065F\u0670\u0640]/g,'').startsWith('بسم'))t=p.slice(4).join(' ')}
   return t;
 };
-function stopAudio(){if(ra){ra.onended=null;ra.pause();ra=null}$('rplay').textContent='Читать подряд'}
+function stopAudio(){audioRunId++;if(ra){ra.onended=null;ra.onerror=null;ra.pause();ra=null}$('rplay').textContent='Читать подряд';const w=$('rwhole');if(w)w.textContent='Слушать суру целиком'}
 async function openSurah(i){
   go('read');stopAudio();rsel=new Set();RS=null;
   $('rtitle').textContent=i+'. '+SN[i-1];$('rbody').innerHTML='';$('rnote').textContent='Загружаю...';
@@ -964,12 +1037,13 @@ async function openSurah(i){
     const j=await r.json(),f=id=>j.data.find(x=>x.edition.identifier===id);
     return{A:f('quran-uthmani').ayahs,T:f(ed)?f(ed).ayahs:[],U:f(rec)?f(rec).ayahs:[]};
   };
-  try{RS=await get(['quran-uthmani',ed,rec])}
+  try{RS=rec.startsWith('mu:')?await get(['quran-uthmani',ed]):await get(['quran-uthmani',ed,rec]);if(rec.startsWith('mu:'))RS.U=RS.A.map(a=>{const L=muCands(rec,i,a.numberInSurah);return{numberInSurah:a.numberInSurah,audio:L[0],urls:L}})}
   catch(e){
     try{RS=await get(['quran-uthmani','ru.kuliev']);RS.U=[]}
     catch(x){$('rnote').textContent='Не удалось загрузить. Проверьте интернет.';return}
   }
   RS.id=i;drawRead();
+  $('rwhole').hidden=rec!=='mu:muhammad-al-luhaidan-murattal';
 }
 function drawRead(){
   const box=$('rbody');box.innerHTML='';
@@ -982,21 +1056,27 @@ function drawRead(){
     const tr=document.createElement('div');tr.className='note';tr.style.margin='2px 0 8px';tr.textContent=y?y.text.replace(/<[^>]*>/g,'').trim():'';
     const f=document.createElement('div');f.className='row';
     const nn=document.createElement('span');nn.className='ct';nn.textContent='Аят '+n;f.appendChild(nn);
-    if(u)f.appendChild(btn('Слушать',e=>{e.stopPropagation();stopAudio();ra=new Audio(hs(u.audio));ra.play().catch(()=>{})}));
+    if(u)f.appendChild(btn('Слушать',e=>{e.stopPropagation();playList(u.urls||[u.audio])}));
     d.append(ar,tr,f);
     d.onclick=()=>{if(rsel.has(n))rsel.delete(n);else rsel.add(n);d.classList.toggle('on',rsel.has(n))};
     box.appendChild(d);
   });
 }
 $('rback').onclick=()=>{stopAudio();go('quran')};
+$('rwhole').onclick=()=>{
+  if(!RS)return;
+  if(ra){stopAudio();return}
+  const a=new Audio(LUH_WHOLE(RS.id));ra=a;
+  a.onerror=()=>{if(ra===a){ra=null;$('rwhole').textContent='Слушать суру целиком'}$('rnote').textContent='Не удалось загрузить запись суры целиком: файл большой или недоступен. Попробуй чтение по аятам.'};
+  a.onended=()=>{if(ra===a){ra=null;$('rwhole').textContent='Слушать суру целиком'}};
+  a.play().then(()=>{if(ra===a){$('rwhole').textContent='Остановить';$('rnote').textContent='Идёт запись суры целиком (Люхайдан). Она не привязана к аятам: у этого источника нет временных меток, поэтому приложение не знает, где начинается каждый аят, и синхронизации по аятам здесь нет.'}}).catch(()=>{if(ra===a){ra=null;$('rwhole').textContent='Слушать суру целиком';$('rnote').textContent='Браузер не смог запустить аудио. Попробуй ещё раз или используй чтение по аятам.'}});
+};
 $('rall').onclick=()=>{if(!RS)return;if(rsel.size===RS.A.length)rsel=new Set();else RS.A.forEach(a=>rsel.add(a.numberInSurah));drawRead()};
 $('rplay').onclick=()=>{
   if(!RS||!RS.U.length)return;
   if(ra){stopAudio();return}
-  const q=RS.U.map(u=>hs(u.audio));let k=0;
-  $('rplay').textContent='Остановить';
-  const next=()=>{if(k>=q.length){stopAudio();return}ra=new Audio(q[k++]);ra.onended=next;ra.play().catch(()=>stopAudio())};
-  next();
+  const queue=RS.U.map(u=>u.urls&&u.urls.length?u.urls:[u.audio].filter(Boolean));
+  playQueue(queue,{buttonId:'rplay',errorText:'Не удалось загрузить один из аятов. Проверь интернет или выбери другого чтеца.'});
 };
 $('rmake').onclick=()=>{
   if(!RS||!rsel.size){$('rnote').textContent='Сначала выберите аяты: нажмите на нужные.';return}
@@ -1062,7 +1142,7 @@ async function showWord(sid,n,i,cnt,tok){
   const row=mk('div','display:flex;gap:8px;flex-wrap:wrap');
   row.append(
     btn('Слушать слово',()=>{stopAudio();ra=new Audio(wAudio(w&&w.au,sid,n,i));ra.play().catch(()=>{})}),
-    btn('Весь аят',async()=>{try{const rec=localStorage.getItem('ayat-reciter')||'ar.alafasy';const j=await (await fetch('https://api.alquran.cloud/v1/ayah/'+sid+':'+n+'/'+rec)).json();stopAudio();ra=new Audio(hs(j.data.audio));ra.play().catch(()=>{})}catch(e){}}),
+    btn('Весь аят',async()=>{try{const rec=localStorage.getItem('ayat-reciter')||'ar.alafasy';if(rec.startsWith('mu:')){playList(muCands(rec,sid,n));return}const j=await (await fetch('https://api.alquran.cloud/v1/ayah/'+sid+':'+n+'/'+rec)).json();stopAudio();ra=new Audio(hs(j.data.audio));ra.play().catch(()=>{})}catch(e){}}),
     btn('Переводы аята',async()=>{tr.textContent='Загружаю...';try{const j=await (await fetch('https://api.alquran.cloud/v1/ayah/'+sid+':'+n+'/'+$('trn').value)).json();tr.textContent=j.data.text.replace(/<[^>]*>/g,'').trim()}catch(e){tr.textContent='Перевод не загрузился.'}}),
     btn('Закрыть',()=>{wp.hidden=true}));
   c.append(row,tr);
